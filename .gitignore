@@ -1,0 +1,28 @@
+# Data files — don't commit raw data to GitHub
+data/raw/
+data/analysis/
+data/plots/
+
+# Keep folder structure
+!data/raw/.gitkeep
+!data/analysis/.gitkeep
+!data/plots/.gitkeep
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+venv/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Results zip
+*.zip
