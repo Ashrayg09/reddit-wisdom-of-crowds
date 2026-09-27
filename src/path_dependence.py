@@ -31,7 +31,10 @@ def analyze(domain):
         if len(group) < 3:
             continue
 
-        rho, pval = stats.spearmanr(group["posting_rank"], group["score_rank"])
+        if group["score_rank"].nunique() < 2:
+            rho, pval = np.nan, np.nan
+        else:
+            rho, pval = stats.spearmanr(group["posting_rank"], group["score_rank"])
 
         first = group.iloc[0]
         top   = group.loc[group["score"].idxmax()]

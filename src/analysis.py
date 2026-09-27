@@ -16,7 +16,6 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 from scipy import stats
-from scipy.stats import kruskal
 import statsmodels.formula.api as smf
 from lifelines import KaplanMeierFitter, CoxPHFitter
 import os, warnings
@@ -140,30 +139,36 @@ def run_survival(all_features):
             if len(group) < 3:
                 continue
 
-            max_score, current_leader = -np.inf, None
-            leader_is_expert          = False
-            displacement_hour         = None
-
-            for _, row in group.iterrows():
-                if row["score"] > max_score:
-                    if current_leader is not None:
-                        displacement_hour = row["hours_since_post"]
-                    max_score        = row["score"]
-                    current_leader   = row["comment_id"]
-                    leader_is_expert = row["is_expert"]
+            # Treat the first chronological comment as the initial leader and
+            # record the first later comment that exceeds its final score.
+            initial_leader = group.iloc[0]
+            displacement = group.iloc[1:][
+                group.iloc[1:]["score"] > initial_leader["score"]
+            ]
+            displacement = displacement.iloc[0] if not displacement.empty else None
 
             max_hours = group["hours_since_post"].max()
             records.append({
                 "post_id":          post_id,
                 "domain":           domain,
-                "duration":         displacement_hour if displacement_hour else max_hours,
-                "event":            1 if displacement_hour else 0,
-                "leader_is_expert": int(leader_is_expert),
+                "leading_comment_id": initial_leader["comment_id"],
+                "displacing_comment_id": (
+                    displacement["comment_id"] if displacement is not None else np.nan
+                ),
+                "duration": (
+                    displacement["hours_since_post"]
+                    if displacement is not None else max_hours
+                ),
+                "event":            int(displacement is not None),
+                "leader_is_expert": int(initial_leader["is_expert"]),
                 "log_n_comments":   np.log1p(len(group)),
             })
 
     surv_df = pd.DataFrame(records)
     surv_df.to_csv("data/analysis/survival_data.csv", index=False)
+    if surv_df.empty:
+        print("\n  [!] No posts with at least 3 comments; skipping survival models")
+        return surv_df
     print(f"\n  Posts: {len(surv_df):,}, displacement rate: {surv_df['event'].mean()*100:.1f}%")
 
     # Kaplan-Meier by domain
@@ -206,11 +211,14 @@ def run_survival(all_features):
         surv_df[["duration","event","leader_is_expert","log_n_comments","domain"]],
         columns=["domain"], drop_first=True
     ).dropna()
-    cph = CoxPHFitter()
-    cph.fit(cox_df, duration_col="duration", event_col="event")
-    cph.print_summary()
-    cph.summary.to_csv("data/analysis/cox_summary.csv")
-    print("  ✓ Survival plots + Cox summary saved")
+    if len(cox_df) >= 10 and cox_df["event"].sum() > 0:
+        cph = CoxPHFitter()
+        cph.fit(cox_df, duration_col="duration", event_col="event")
+        cph.print_summary()
+        cph.summary.to_csv("data/analysis/cox_summary.csv")
+        print("  ✓ Survival plots + Cox summary saved")
+    else:
+        print("  [!] Not enough observations or events for Cox model")
     return surv_df
 
 
@@ -223,21 +231,30 @@ def run_domain_tests(combined):
     print("  C · CROSS-DOMAIN SIGNIFICANCE TESTS")
     print("="*55)
 
-    groups = [
-        combined.loc[combined["domain"] == d, "spearman_rho"].dropna()
-        for d in combined["domain"].unique()
-    ]
-    stat, pval = kruskal(*groups)
+    domains = list(SUBREDDITS)
+    groups_by_domain = {
+        domain: combined.loc[
+            combined["domain"] == domain, "spearman_rho"
+        ].dropna()
+        for domain in domains
+    }
+    groups = [groups_by_domain[domain] for domain in domains]
+    groups = [group for group in groups if len(group) > 0]
+    if len(groups) < 2:
+        print("  [!] Not enough non-empty domains for cross-domain tests")
+        return
+    stat, pval = stats.kruskal(*groups)
     print(f"\n  Kruskal-Wallis: H={stat:.4f}, p={pval:.4f}")
     print(f"  {'✓ Domains differ significantly' if pval < 0.05 else '✗ No significant difference'}")
 
-    domains = combined["domain"].unique()
-    n_comp  = len(domains) * (len(domains) - 1) / 2
+    n_comp = len(domains) * (len(domains) - 1) / 2
     rows    = []
     for i, d1 in enumerate(domains):
         for d2 in domains[i+1:]:
-            g1 = combined.loc[combined["domain"] == d1, "spearman_rho"].dropna()
-            g2 = combined.loc[combined["domain"] == d2, "spearman_rho"].dropna()
+            g1, g2 = groups_by_domain[d1], groups_by_domain[d2]
+            if g1.empty or g2.empty:
+                print(f"  {d1} vs {d2}: skipped (missing observations)")
+                continue
             u, p = stats.mannwhitneyu(g1, g2, alternative="two-sided")
             p_corr = min(p * n_comp, 1.0)
             rows.append({"d1": d1, "d2": d2, "U": u,
@@ -276,24 +293,31 @@ def run_robustness(all_features):
     results = []
     for threshold in [3, 5, 10, 20]:
         rhos, first_wins = [], []
+        eligible_posts = 0
         for domain, feat in all_features.items():
             for post_id, group in feat.groupby("post_id"):
                 group = group[~group["body"].isin(["[deleted]", "[removed]"])]
                 if len(group) < threshold:
                     continue
-                rho, _ = stats.spearmanr(group["posting_rank"], group["score_rank"])
-                rhos.append(rho)
+                eligible_posts += 1
                 first = group.sort_values("posting_rank").iloc[0]
                 top   = group.loc[group["score"].idxmax()]
                 first_wins.append(first["comment_id"] == top["comment_id"])
+                if group["score_rank"].nunique() >= 2:
+                    rho, _ = stats.spearmanr(
+                        group["posting_rank"], group["score_rank"]
+                    )
+                    if np.isfinite(rho):
+                        rhos.append(rho)
 
         results.append({
             "min_comments":  threshold,
-            "posts":         len(rhos),
+            "posts":         eligible_posts,
+            "rho_observations": len(rhos),
             "median_rho":    round(np.median(rhos), 3) if rhos else np.nan,
             "first_win_pct": round(np.mean(first_wins) * 100, 1) if first_wins else np.nan,
         })
-        print(f"  threshold={threshold}: {len(rhos)} posts, "
+        print(f"  threshold={threshold}: {eligible_posts} posts, "
               f"ρ={results[-1]['median_rho']}, "
               f"first-win={results[-1]['first_win_pct']}%")
 
@@ -321,6 +345,27 @@ def run_robustness(all_features):
     return robust_df
 
 
+def write_final_summary(combined):
+    summary = combined.groupby("domain").agg(
+        posts=("post_id", "count"),
+        first_win_pct=("first_wins", lambda values: f"{values.mean() * 100:.1f}%"),
+        median_rho=("spearman_rho", lambda values: f"{values.median():.3f}"),
+        pct_sig=("significant", lambda values: f"{values.mean() * 100:.1f}%"),
+        non_expert_wins_pct=(
+            "non_expert_first_wins",
+            lambda values: f"{values.mean() * 100:.1f}%",
+        ),
+    ).reindex(SUBREDDITS).reset_index()
+    summary.columns = [
+        "Domain", "Posts", "First-Win %", "Median ρ", "% Sig", "Non-Expert Win %"
+    ]
+    summary.to_csv("data/analysis/final_summary.csv", index=False)
+    print("\n  Final summary:")
+    print(summary.to_string(index=False))
+    print("  ✓ final_summary.csv saved")
+    return summary
+
+
 # ── Main ──────────────────────────────────────────────────────
 
 if __name__ == "__main__":
@@ -331,6 +376,7 @@ if __name__ == "__main__":
     run_survival(all_features)
     run_domain_tests(combined)
     run_robustness(all_features)
+    write_final_summary(combined)
 
     print("\n\n✅ Analysis complete!")
     print("  Outputs in data/analysis/ and data/plots/")
