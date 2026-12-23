@@ -98,8 +98,6 @@ def compute_features(domain, top_level_only=False):
 
 
 if __name__ == "__main__":
-    print("⚙️  Feature Engineering")
     all_features = {}
     for domain in SUBREDDITS:
         all_features[domain] = compute_features(domain)
-    print("\nFeature engineering done")

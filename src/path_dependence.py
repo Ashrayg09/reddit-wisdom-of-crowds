@@ -68,8 +68,6 @@ def analyze(domain, top_level_only=False):
 
 
 if __name__ == "__main__":
-    print("📊 Path Dependence Analysis")
     all_pd = [analyze(domain) for domain in SUBREDDITS]
     combined = pd.concat(all_pd, ignore_index=True)
     combined.to_csv("data/analysis/combined_path_dependence.csv", index=False)
-    print("\nPath dependence analysis done")
