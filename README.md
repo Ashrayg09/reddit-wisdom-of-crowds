@@ -12,7 +12,7 @@ Reddit's voting system is designed so the best answers rise to the top. But what
 
 | Domain | Subreddit | Expert Signal |
 |---|---|---|
-| Science | r/AskScience | PhD / Researcher flair |
+| Science | r/explainlikeimfive | Expert flair |
 | Law | r/AskALawyer | JD / Attorney flair |
 | Finance | r/personalfinance | CPA / CFA flair |
 | Medicine | r/AskDocs | MD / Physician flair |
