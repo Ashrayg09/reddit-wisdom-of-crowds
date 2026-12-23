@@ -1,11 +1,4 @@
-"""
-path_dependence.py
-───────────────────
-Computes Spearman ρ and first-post win rates per domain.
-
-Usage:
-    python src/path_dependence.py
-"""
+#Computes Spearman  and first-post win rates per domain.
 
 import pandas as pd
 import numpy as np
@@ -15,15 +8,16 @@ import os
 os.makedirs("data/analysis", exist_ok=True)
 
 SUBREDDITS = {
-    "science":  "AskScience",
+    "science":  "explainlikeimfive",
     "law":      "AskALawyer",
     "finance":  "personalfinance",
     "medicine": "AskDocs",
 }
 
 
-def analyze(domain):
-    feat = pd.read_csv(f"data/analysis/{domain}_features.csv")
+def analyze(domain, top_level_only=False):
+    suffix = "_top_level" if top_level_only else ""
+    feat = pd.read_csv(f"data/analysis/{domain}{suffix}_features.csv")
     results = []
 
     for post_id, group in feat.groupby("post_id"):
@@ -60,7 +54,9 @@ def analyze(domain):
         })
 
     df = pd.DataFrame(results)
-    df.to_csv(f"data/analysis/{domain}_path_dependence.csv", index=False)
+    df.to_csv(
+        f"data/analysis/{domain}_path_dependence{suffix}.csv", index=False
+    )
 
     print(f"\n── {domain} " + "─"*35)
     print(f"  Posts analyzed     : {len(df)}")
@@ -76,4 +72,4 @@ if __name__ == "__main__":
     all_pd = [analyze(domain) for domain in SUBREDDITS]
     combined = pd.concat(all_pd, ignore_index=True)
     combined.to_csv("data/analysis/combined_path_dependence.csv", index=False)
-    print("\n✅ Path dependence analysis complete")
+    print("\nPath dependence analysis done")

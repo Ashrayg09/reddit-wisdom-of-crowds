@@ -5,7 +5,7 @@ import os
 os.makedirs("data/analysis", exist_ok=True)
 
 SUBREDDITS = {
-    "science":  "AskScience",
+    "science":  "explainlikeimfive",
     "law":      "AskALawyer",
     "finance":  "personalfinance",
     "medicine": "AskDocs",
@@ -14,7 +14,7 @@ SUBREDDITS = {
 TIME_ORDER = ["0-1h", "1-6h", "6-24h", "1-3d", "3-7d", "7d+"]
 
 
-def compute_features(domain):
+def compute_features(domain, top_level_only=False):
     posts    = pd.read_csv(f"data/raw/{domain}_posts.csv",
                            parse_dates=["created_dt"])
     comments = pd.read_csv(f"data/raw/{domain}_comments.csv",
@@ -22,10 +22,31 @@ def compute_features(domain):
 
     posts["created_dt"]    = pd.to_datetime(posts["created_dt"],    utc=True)
     comments["created_dt"] = pd.to_datetime(comments["created_dt"], utc=True)
+    suffix = "_top_level" if top_level_only else ""
+
+    failed_posts_path = "data/analysis/refetch_failures.csv"
+    if os.path.exists(failed_posts_path):
+        failed_posts = pd.read_csv(
+            failed_posts_path, dtype={"post_id": str}
+        )
+        failed_posts = set(
+            failed_posts.loc[failed_posts["domain"] == domain, "post_id"]
+        )
+    else:
+        failed_posts = set()
 
     records = []
     for _, post in posts.iterrows():
+        if str(post["post_id"]) in failed_posts:
+            continue
         pc = comments[comments["post_id"] == post["post_id"]].copy()
+        pc["is_reply"] = (
+            pc["parent_id"].fillna("").astype(str).str.startswith("t1_")
+        )
+        if top_level_only:
+            pc = pc[
+                pc["parent_id"].fillna("").astype(str).str.startswith("t3_")
+            ]
 
         # Remove deleted/removed
         pc = pc[~pc["body"].isin(["[deleted]", "[removed]"])]
@@ -71,7 +92,7 @@ def compute_features(domain):
         return pd.DataFrame()
 
     feat = pd.concat(records, ignore_index=True)
-    feat.to_csv(f"data/analysis/{domain}_features.csv", index=False)
+    feat.to_csv(f"data/analysis/{domain}{suffix}_features.csv", index=False)
     print(f"  {domain}: {len(feat)} comment-rows engineered")
     return feat
 
@@ -81,4 +102,4 @@ if __name__ == "__main__":
     all_features = {}
     for domain in SUBREDDITS:
         all_features[domain] = compute_features(domain)
-    print("\n✅ Feature engineering complete")
+    print("\nFeature engineering done")
