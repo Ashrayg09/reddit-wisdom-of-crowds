@@ -6,7 +6,7 @@ This repository contains the full data collection and analysis pipeline for a co
 
 ## Research Question
 
-Reddit's voting system is designed so the best answers rise to the top. But what if timing matters more than quality? We test whether comments posted earlier systematically accumulate more votes than later comments — even when the later comments come from verified experts.
+Reddit's voting system is designed so the best answers rise to the top. But what if timing matters more than quality?
 
 ## Domains Studied
 
