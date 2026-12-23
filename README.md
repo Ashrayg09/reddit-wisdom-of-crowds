@@ -85,9 +85,6 @@ python src/analysis.py
 | `data/plots/regression_coefficients.png` | OLS coefficient plot |
 | `data/plots/domain_comparison.png` | Cross-domain violin plots |
 
-## Publication Target
-
-MDPI Social Sciences — submission target August 2026
 
 ## Author
 
