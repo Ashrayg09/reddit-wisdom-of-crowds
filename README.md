@@ -69,6 +69,7 @@ Upload `notebooks/full_pipeline.ipynb` to [colab.research.google.com](https://co
 python src/collect_data.py
 python src/feature_engineering.py
 python src/analysis.py
+python src/publication_figures.py  # Exports final 300-dpi PNG and PDF figures
 ```
 
 ## Output Files
@@ -84,6 +85,10 @@ python src/analysis.py
 | `data/plots/path_dependence.png` | First-post win rate + Spearman ρ |
 | `data/plots/regression_coefficients.png` | OLS coefficient plot |
 | `data/plots/domain_comparison.png` | Cross-domain violin plots |
+| `data/plots/final/fig2_win_vs_chance.png` / `.pdf` | First-post win rate and chance baseline |
+| `data/plots/final/fig3_rho_distribution.png` / `.pdf` | Per-post Spearman rho distributions |
+| `data/plots/final/fig4_kaplan_meier.png` / `.pdf` | Leader survival by subreddit |
+| `data/plots/final/fig5_coefficients.png` / `.pdf` | Normalized posting-rank OLS coefficients |
 
 ## Publication Target
 
