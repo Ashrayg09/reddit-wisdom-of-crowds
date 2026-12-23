@@ -25,12 +25,6 @@ Reddit's voting system is designed so the best answers rise to the top. But what
 4. **Survival Analysis** — Kaplan-Meier + Cox PH model of rank stability over time
 5. **Robustness Checks** — sensitivity to minimum comment thresholds, deleted comment removal
 
-## Key Hypotheses
-
-- H1: Earlier-posted comments score higher than later ones (Spearman ρ < 0)
-- H2: This effect holds after controlling for expert status and thread characteristics
-- H3: Rankings lock in within the first few hours of post creation
-- H4: The effect varies significantly across knowledge domains
 
 ## Repository Structure
 
@@ -51,25 +45,6 @@ reddit-wisdom-of-crowds/
 └── README.md
 ```
 
-## Setup
-
-```bash
-git clone https://github.com/YOUR_USERNAME/reddit-wisdom-of-crowds.git
-cd reddit-wisdom-of-crowds
-pip install -r requirements.txt
-```
-
-## Usage
-
-### Option A: Google Colab (recommended)
-Upload `notebooks/full_pipeline.ipynb` to [colab.research.google.com](https://colab.research.google.com) and run all cells.
-
-### Option B: Local
-```bash
-python src/collect_data.py
-python src/feature_engineering.py
-python src/analysis.py
-```
 
 ## Output Files
 
@@ -85,18 +60,6 @@ python src/analysis.py
 | `data/plots/regression_coefficients.png` | OLS coefficient plot |
 | `data/plots/domain_comparison.png` | Cross-domain violin plots |
 
-
-## Author
-
-Ashray — Northwood High School, Irvine CA  
-Research mentor: Abhishek Dedhe (Computational Social Science, University of Waterloo)
-
-## Citation
-
-If you use this code, please cite:
-```
-[citation to be added upon publication]
-```
 
 ## License
 
