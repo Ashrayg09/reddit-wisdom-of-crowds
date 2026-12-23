@@ -28,7 +28,7 @@ COLORS = {
 }
 BOOTSTRAP_ITERATIONS = 10_000
 RANDOM_SEED = 20261222
-TIME_LIMIT_HOURS = 168
+TIME_LIMIT_HOURS = 48
 
 
 def configure_style():
@@ -146,7 +146,13 @@ def plot_rho_distribution(posts):
             color="black", linewidth=2.2, solid_capstyle="round", zorder=4,
         )
     ax.axhline(0, color="#555555", linestyle="--", linewidth=1, zorder=1)
-    ax.set_xticks(np.arange(len(domains)), [f"r/{SUBREDDITS[d]}" for d in domains])
+    ax.set_xticks(
+        np.arange(len(domains)),
+        [
+            f"r/{SUBREDDITS[d]}\n(n={data.loc[data.domain == d, 'spearman_rho'].count()})"
+            for d in domains
+        ],
+    )
     ax.set_xlabel("Subreddit")
     ax.set_ylabel("Per-post Spearman ρ")
     ax.grid(axis="x", visible=False)
@@ -186,6 +192,7 @@ def plot_kaplan_meier(survival):
 
 def plot_coefficients(models):
     model_order = ["Baseline", "+ Controls", "+ Domain FE", "+ Post FE"]
+    model_labels = ["Baseline", "+ Controls", "+ Community FE", "+ Post FE"]
     sample_order = ["All comments", "Top-level only"]
     sample_colors = {"All comments": "#333333", "Top-level only": "#888888"}
     markers = {"All comments": "o", "Top-level only": "s"}
@@ -218,7 +225,7 @@ def plot_coefficients(models):
             zorder=3,
         )
     ax.axhline(0, color="#555555", linewidth=1, linestyle="--", zorder=1)
-    ax.set_xticks(centers, model_order)
+    ax.set_xticks(centers, model_labels)
     ax.set_xlabel("Normalized OLS model")
     ax.set_ylabel("Normalized posting-rank coefficient (95% CI)")
     ax.legend(title="Comment sample", loc="best")
